@@ -96,7 +96,8 @@ local grassConfig = {
 		ALPHATHRESHOLD = 0.01, --alpha limit under which to discard a fragment
 		WINDSTRENGTH = 0.06, -- how much the wind will blow the grass
 		WINDSCALE = 0.33, -- how fast the wind texture moves
-		WINDSAMPLESCALE = 0.0007, -- tiling resolution of the noise texture
+		WINDSAMPLESCALE = 0.0004, -- tiling resolution of the noise texture, lower = larger wind gusts and darkening patches
+		WINDDARKENING = 0.5, -- how strongly the wind noise darkens blade tips: 0 = none, 1 = full
 		FADESTART = 5000, -- distance at which grass starts to fade
 		FADEEND = 8000, --distance at which grass completely fades out
 		SHADOWFACTOR = 0.25, -- how much shadowed grass gets darkened, lower values mean more shadows
@@ -977,6 +978,38 @@ local function setGrassVisualConfig(cfg)
 	return changed
 end
 
+-- A map project's grass_config.lua (exportGrassConfig's grassConfig table): the shader
+-- params and the look. patchResolution and grassDistTGA stay, the project carries its own
+-- grass_dist.tga for this session's grid; COMPACTVBO stays, the vertex layout is built at
+-- init. Apply before LoadGrassTGA: grassMinSize/grassMaxSize turn its bytes into sizes.
+local function applyGrassProjectConfig(cfg)
+	if type(cfg) ~= "table" then
+		return false
+	end
+	for _, k in ipairs({
+		"grassMinSize",
+		"grassMaxSize",
+		"grassWindMult",
+		"maxWindSpeed",
+		"grassBladeColorTex",
+		"mapGrassColorModTex",
+		"grassWindPerturbTex",
+	}) do
+		if type(cfg[k]) == type(grassConfig[k]) then
+			grassConfig[k] = cfg[k]
+		end
+	end
+	if type(cfg.grassShaderParams) == "table" then
+		for k, v in pairs(cfg.grassShaderParams) do
+			if type(v) == "number" and k ~= "COMPACTVBO" then
+				grassConfig.grassShaderParams[k] = v
+			end
+		end
+	end
+	shaderRebuildPending = true
+	return true
+end
+
 function widget:Update(dt)
 	if shaderRebuildPending then
 		makeShaderVAO()
@@ -1644,6 +1677,9 @@ function widget:Initialize()
 	end
 	WG.grassgl4.setVisualConfig = function(cfg)
 		return setGrassVisualConfig(cfg)
+	end
+	WG.grassgl4.applyProjectConfig = function(cfg)
+		return applyGrassProjectConfig(cfg)
 	end
 	WG.grassgl4.loadGrass = function(filename)
 		if not filename or #filename < 2 then

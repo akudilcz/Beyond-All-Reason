@@ -1,6 +1,13 @@
 local ParameterTypes = GG['MissionAPI'].Modules.ParameterTypes.Types
 
 local function nameUnits(unitName, teamID, unitDefName, area)
+	if area then
+		area = GG['MissionAPI'].Modules.Areas.ResolveArea(area)
+		if not area then
+			return
+		end
+	end
+
 	local tracking = GG['MissionAPI'].Modules.Tracking
 	local hasFilterOtherThanTeamID = unitDefName or area
 
@@ -27,9 +34,14 @@ local function nameUnits(unitName, teamID, unitDefName, area)
 
 	local unitsToName = {}
 	if hasFilterOtherThanTeamID then
-		unitsToName = table.valueIntersection(
-			unpack(table.filterArray({ unitsFromDef, unitsInArea }, function(tbl) return not table.isEmpty(tbl) end))
-		)
+		local filters = {}
+		if unitDefName then
+			filters[#filters + 1] = unitsFromDef
+		end
+		if area then
+			filters[#filters + 1] = unitsInArea
+		end
+		unitsToName = table.valueIntersection(unpack(filters))
 	else
 		unitsToName = allUnitsOfTeam
 	end
