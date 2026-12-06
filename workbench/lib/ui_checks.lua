@@ -140,8 +140,8 @@ return {
 			-- the frame rate a player gets with this on the map (camera on the clear middle)
 			ctx.window("lategame_frames", function() ctx.waitFrames(120) end)
 		end
-		Spring.SetCameraTarget(cx, Spring.GetGroundHeight(cx, cz), cz, 0)
-		Spring.SetCameraState({ mode = 1, height = 1400 }, 0) -- overhead
+		-- overhead camera on the middle, mode and position in one state
+		Spring.SetCameraState({ mode = 1, name = "ta", px = cx, py = Spring.GetGroundHeight(cx, cz), pz = cz, height = 1400 }, 0)
 		ctx.waitFrames(10)
 
 		-- 1. box select a group with the whole drag inside one frame
@@ -154,6 +154,18 @@ return {
 		ctx.waitFrames(5)
 		-- start the drag well outside the group so the first-frame box selects nothing
 		local x0, y0, x1, y1 = screenBox(group, 60)
+		-- the camera can have left the group since it was placed: a physical pointer held
+		-- at the window edge scrolls it (seen with the window focused and BAR's "contain
+		-- mouse" grab on). A drag that misses the group says nothing about box selection.
+		local viewX, viewY = Spring.GetViewGeometry()
+		if x0 - 120 < 0 or y0 - 120 < 0 or x1 > viewX or y1 > viewY then
+			local cam = Spring.GetCameraState()
+			local mx, my = Spring.GetMouseState()
+			ctx.check("box_select_low_fps", false, string.format(
+				"not tested: the drag (%.0f,%.0f)-(%.0f,%.0f) leaves the %dx%d view; camera at (%.0f,%.0f), group at (%.0f,%.0f), pointer at (%d,%d)",
+				x0 - 120, y0 - 120, x1, y1, viewX, viewY, cam.px, cam.pz, cx, cz, mx, my))
+			return
+		end
 		dragAcrossOneFrameBoundary(ctx, x0 - 120, y0 - 120, x1, y1, 1)
 		ctx.waitFrames(6)
 		local selected = {}
